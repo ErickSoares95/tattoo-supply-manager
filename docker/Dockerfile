@@ -20,10 +20,15 @@ USER app
 
 EXPOSE 8080
 
-# Heap capped as a share of the container limit (Render free tier: 512 MB). Kept low on purpose:
-# the app already uses ~250 MB outside the heap (metaspace, JIT, threads - Spring, Hibernate,
-# Spring AI), so 75% (384 MB heap) got the deploy OOM-killed. 30% = ~150 MB, close to the JVM's
-# 25% default that ran fine, but explicit.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=30 -XX:+ExitOnOutOfMemoryError"
+# Memory budget for Render free tier (512 MB). Instances were being OOM-killed ("Ran out of memory,
+# used over 512MB") in a restart loop, so every flag below trims the footprint OUTSIDE the heap too:
+#  - UseSerialGC: G1 keeps extra native structures and GC threads (~50-80 MB more); a single small
+#    heap does not need it.
+#  - TieredStopAtLevel=1 + ReservedCodeCacheSize: C1 only. Far less compiler memory and faster
+#    startup on the shared CPU, at the cost of some peak throughput (irrelevant at this traffic).
+#  - Xss512k: smaller stack per thread (Tomcat, Hikari, schedulers).
+#  - MaxRAMPercentage=40 (~200 MB heap): the previous 30% was too low for Spring + Hibernate + Spring AI
+#    once the GC overhead was gone, while 75% got the deploy OOM-killed.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=40 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=64m -Xss512k -XX:MaxDirectMemorySize=64m -XX:+ExitOnOutOfMemoryError"
 
 ENTRYPOINT ["java", "-jar", "app.jar"]

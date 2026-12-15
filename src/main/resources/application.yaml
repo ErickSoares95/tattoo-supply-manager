@@ -1,5 +1,10 @@
 server:
   port: ${PORT:8080}
+  tomcat:
+    # Small footprint for the 512 MB free tier: the default 200 worker threads is far more than needed.
+    threads:
+      max: ${TOMCAT_MAX_THREADS:20}
+      min-spare: 2
 
 spring:
   application:
@@ -8,6 +13,10 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/tattoo-supply-manager-db}
     username: ${SPRING_DATASOURCE_USERNAME:tattoo_user}
     password: ${SPRING_DATASOURCE_PASSWORD:tattoo_pass}
+    hikari:
+      # Default pool is 10 connections (each one holds memory on the app and a slot on the DB).
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:5}
+      minimum-idle: 1
   # Flyway owns the schema (src/main/resources/db/migration); Hibernate only checks it matches the
   # entities. Databases created before Flyway (ddl-auto=update era) are baselined at V1, so only
   # V2+ run on them.
